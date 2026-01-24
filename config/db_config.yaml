@@ -2,5 +2,4 @@ postgres:
   host: localhost
   database: energydb
   user: airflow
-  password: pwd
   port: 5432
