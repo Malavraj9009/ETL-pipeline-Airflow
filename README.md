@@ -5,7 +5,7 @@ Energinet has ancilliary prices for various regions in Europe. This ETL pipeline
 
 ⚙️ Tech Stack
 - Languages: Python, SQL
-- Frameworks/Tools: Apache Airflow, Pandas, Docker
+- Frameworks/Tools: Apache Airflow, Pandas
 - Database: PostgreSQL
 
 🏗️ Architecture
@@ -20,7 +20,6 @@ Diagram (example):
 🚀 Implementation
 - Airflow DAG schedules daily ingestion.
 - Python scripts handle cleaning and schema validation.
-- Dockerized setup ensures reproducibility.
 - PostgreSQL stores final tables for BI tools.
 
 📊 Results
@@ -29,19 +28,17 @@ Diagram (example):
 - Database ready for analytics dashboards and for data scientist to build ML models.
 
 📂 Repository Structure
-├── dags/                # Airflow DAGs
-├── scripts/             # ETL Python scripts
+├── scripts/             # ETL Python scripts with Airflow DAG
 ├── sql/                 # Database schema + queries
-├── docker-compose.yml   # Container setup
-├── data/                # Sample dataset
+├── config/              # Database Config
 └── README.md            # Documentation
 
 
 
 📖 How to Run
 git clone https://github.com/Malavraj9009/ETL-pipeline-Airflow.git
+
 cd ETL-pipeline-Airflow
-docker-compose up
 
 
 
