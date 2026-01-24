@@ -4,8 +4,19 @@ from datetime import datetime, timedelta
 import requests
 import pandas as pd
 import psycopg2
+import yaml
 
-# Extracting from API
+# -------------------------------
+# Utility: Load DB Config
+# -------------------------------
+def load_db_config():
+    with open('/usr/local/airflow/config/db_config.yaml', 'r') as f:
+        config = yaml.safe_load(f)
+    conn = BaseHook.get_connection("postgres_default")
+    config['password'] = conn.password
+    return config
+
+# Step 1: Extract from API
 def extract_data(**kwargs):
     end_date = datetime.utcnow().date()
     start_date = end_date - timedelta(days=7)
@@ -20,33 +31,52 @@ def extract_data(**kwargs):
     data = response.json()['records']
 
     df = pd.DataFrame(data)
-    # Push dataframe to XCom
     kwargs['ti'].xcom_push(key='raw_data', value=df.to_json())
 
-#Transformation[Filtering and renaming]
+# Step 2: Transform (Filter DK2)
 def transform_data(**kwargs):
     ti = kwargs['ti']
     raw_json = ti.xcom_pull(task_ids='extract_task', key='raw_data')
     df = pd.read_json(raw_json)
 
-    # Filter DK2 region
     df_dk2 = df[df['PriceArea'] == 'DK2'].copy()
     df_dk2.rename(columns={'SpotPriceDKK': 'SpotPrice'}, inplace=True)
 
-    # Push transformed data back to XCom
     ti.xcom_push(key='dk2_data', value=df_dk2.to_json())
 
-#load to database
+
+# Step 3a: Ensure Table Exists
+def create_table():
+    db_conf = load_db_config()
+    conn = psycopg2.connect(
+        host=db_conf['host'],
+        database=db_conf['database'],
+        user=db_conf['user'],
+        password=db_conf['password'],
+        port=db_conf['port']
+    )
+    cur = conn.cursor()
+    with open('/usr/local/airflow/sql/create_table.sql', 'r') as f:
+        cur.execute(f.read())
+    conn.commit()
+    cur.close()
+    conn.close()
+
+# -------------------------------
+# Step 3b: Load into Database
+# -------------------------------
 def load_data(**kwargs):
     ti = kwargs['ti']
     dk2_json = ti.xcom_pull(task_ids='transform_task', key='dk2_data')
     df_dk2 = pd.read_json(dk2_json)
 
+    db_conf = load_db_config()
     conn = psycopg2.connect(
-        host="localhost",
-        database="energydb",
-        user="airflow",
-        password="airflow"
+        host=db_conf['host'],
+        database=db_conf['database'],
+        user=db_conf['user'],
+        password=db_conf['password'],
+        port=db_conf['port']
     )
     cur = conn.cursor()
 
@@ -67,7 +97,7 @@ def load_data(**kwargs):
 # -------------------------------
 default_args = {
     'owner': 'airflow',
-    'retries': 2,
+    'retries': 1,
     'retry_delay': timedelta(minutes=5),
 }
 
@@ -91,10 +121,15 @@ with DAG(
         provide_context=True
     )
 
+    create_table_task = PythonOperator(
+        task_id='create_table_task',
+        python_callable=create_table
+    )
+
     load_task = PythonOperator(
         task_id='load_task',
         python_callable=load_data,
         provide_context=True
     )
-  
-    extract_task >> transform_task >> load_task
+
+    extract_task >> transform_task >> create_table_task >> load_task
