@@ -48,7 +48,5 @@ cd ETL-pipeline-Airflow
 - Integrate with Snowflake for cloud warehouse scalability.
 
 👤 Author
-- Malavraj9009 (replace with your name)
-- LinkedIn Profile (linkedin.com in Bing)
-- GitHub Profile (github.com in Bing)
+- Malavraj9009
 
